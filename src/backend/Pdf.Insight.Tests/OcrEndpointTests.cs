@@ -98,6 +98,29 @@ public sealed class OcrEndpointTests
     }
 
     [Test]
+    public async Task OllamaTagsUrl_UsesTheChatEndpoint()
+    {
+        await using var api = await StartApiAsync(true, "--Ocr:BaseUrl", ollamaStub.Urls.Single() + "/api/tags");
+        using var client = CreateClient(api);
+        using var response = await AnalyzeAsync(client, MixedPdf);
+
+        await ReadSuccessAsync(response);
+        Assert.That(ocrRequests, Has.Count.EqualTo(1));
+        Assert.That(AnalysisText(), Does.Contain(RecognizedText));
+    }
+
+    [Test]
+    public async Task PrivateOllamaIp_StartsWithoutAnHttpOverride()
+    {
+        await using var api = await StartApiAsync(true, "--Ocr:BaseUrl", "http://192.168.2.125:11434/");
+        using var client = CreateClient(api);
+        using var response = await client.GetAsync("/health");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That(ocrRequests, Is.Empty);
+    }
+
+    [Test]
     public async Task OcrDisabled_ReportsPartialMixedPdfWithOriginalPageCount()
     {
         await using var api = await StartApiAsync(false);

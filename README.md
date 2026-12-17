@@ -67,7 +67,7 @@ Anulowanie działa podczas uploadu, ekstrakcji, rasteryzacji, żądania OCR i wy
 
 Zainstaluj Popplera na hoście backendu. Na Debianie lub Ubuntu użyj pakietu `poppler-utils`. Umieść `pdftoppm` w `PATH` albo ustaw pełną ścieżkę w `Ocr__RasterizerPath`. Na prywatnym hoście Ollamy przygotuj model poleceniem `ollama pull glm-ocr:q8_0` i ustaw `OLLAMA_NO_CLOUD=1` w środowisku usługi Ollama. [Poppler](https://manpages.debian.org/trixie/poppler-utils/pdftoppm.1.en.html) · [GLM-OCR](https://ollama.com/library/glm-ocr:q8_0) · [Tryb lokalny Ollamy](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
-Backend na tym samym hoście może użyć ustawień poniżej. Jeśli Ollama działa na osobnym hoście Proxmox, użyj prywatnego adresu HTTPS z certyfikatem zaufanym przez backend. `Ocr__AllowPrivateHttp=true` dopuszcza prywatny HTTP wewnątrz szyfrowanego tunelu. Backend ogranicza połączenia do adresów prywatnych i loopback.
+Backend na tym samym hoście może użyć ustawień poniżej. Dla Ollamy pod jawnie podanym prywatnym adresem IP, np. `http://192.168.2.125:11434/`, domyślna polityka dopuszcza HTTP. Używaj takiego połączenia w zaufanej sieci lub szyfrowanym tunelu. Dla nazwy hosta poza loopbackiem wymagane jest HTTPS lub jawne `Ocr__AllowPrivateHttp=true`. Backend sprawdza adres docelowy także po rozwiązaniu nazwy DNS.
 
 ```powershell
 $env:Ocr__Enabled = "true"
@@ -77,8 +77,8 @@ $env:Ocr__BaseUrl = "http://127.0.0.1:11434/"
 | Zmienna środowiskowa | Domyślnie | Znaczenie |
 | --- | ---: | --- |
 | `Ocr__Enabled` | `false` | Włącza OCR po stronie backendu |
-| `Ocr__BaseUrl` | `http://127.0.0.1:11434/` | Adres główny prywatnej Ollamy |
-| `Ocr__AllowPrivateHttp` | `false` | Dopuszcza HTTP poza loopbackiem w sieci prywatnej |
+| `Ocr__BaseUrl` | `http://127.0.0.1:11434/` | Adres prywatnej Ollamy. Backend akceptuje także adresy zakończone `/api`, `/api/tags` lub `/api/chat` |
+| `Ocr__AllowPrivateHttp` | automatycznie dla prywatnego IP | `true` dopuszcza także nazwę hosta rozwiązywaną na prywatny adres. `false` dopuszcza HTTP wyłącznie na loopbackie |
 | `Ocr__Model` | `glm-ocr:q8_0` | Lokalny model do rozpoznawania tekstu |
 | `Ocr__KeepAlive` | `10m` | Czas pozostawienia modelu w pamięci |
 | `Ocr__RasterizerPath` | `pdftoppm` | Nazwa lub ścieżka do programu Poppler |

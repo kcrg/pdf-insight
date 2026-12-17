@@ -9,7 +9,7 @@ internal sealed partial class OcrOptions
 
     public string BaseUrl { get; set; } = "http://127.0.0.1:11434/";
 
-    public bool AllowPrivateHttp { get; set; }
+    public bool? AllowPrivateHttp { get; set; }
 
     public string Model { get; set; } = "glm-ocr:q8_0";
 
@@ -40,12 +40,29 @@ internal sealed partial class OcrOptions
 
         if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var address) ||
             (address.Scheme != Uri.UriSchemeHttps && address.Scheme != Uri.UriSchemeHttp) ||
-            address.AbsolutePath != "/" || address.UserInfo.Length != 0 ||
-            address.Query.Length != 0 || address.Fragment.Length != 0 ||
-            (address.Scheme == Uri.UriSchemeHttp && !address.IsLoopback && !AllowPrivateHttp) ||
-            (IPAddress.TryParse(address.IdnHost.Trim('[', ']'), out var ip) && !OllamaTransport.IsPrivate(ip)))
+            address.UserInfo.Length != 0 || address.Query.Length != 0 || address.Fragment.Length != 0)
         {
-            throw new InvalidOperationException("Ocr:BaseUrl must be the root of a private Ollama server.");
+            throw new InvalidOperationException(
+                "Ocr:BaseUrl must be an absolute HTTP or HTTPS URL without credentials, query parameters or a fragment.");
+        }
+
+        if (address.AbsolutePath.TrimEnd('/') is not ("" or "/api" or "/api/tags" or "/api/chat"))
+        {
+            throw new InvalidOperationException("Ocr:BaseUrl must point to the Ollama root, /api, /api/tags or /api/chat.");
+        }
+
+        IPAddress.TryParse(address.IdnHost.Trim('[', ']'), out var ip);
+        if (ip is not null && !OllamaTransport.IsPrivate(ip))
+        {
+            throw new InvalidOperationException("Ocr:BaseUrl must target a private IP address or loopback.");
+        }
+
+        var isLoopback = ip is not null ? IPAddress.IsLoopback(ip) : address.IsLoopback;
+        if (address.Scheme == Uri.UriSchemeHttp && !isLoopback && !(AllowPrivateHttp ?? (ip is not null)))
+        {
+            throw new InvalidOperationException(
+                "Ocr:BaseUrl uses HTTP outside loopback. Use HTTPS, a private IP address with the default policy, " +
+                "or set Ocr:AllowPrivateHttp=true for a hostname on a trusted private network.");
         }
 
         if (string.IsNullOrWhiteSpace(Model) || Model.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)) ||
@@ -62,7 +79,7 @@ internal sealed partial class OcrOptions
             throw new InvalidOperationException("OCR limits are out of range.");
         }
 
-        return address;
+        return new Uri(address.GetLeftPart(UriPartial.Authority) + "/", UriKind.Absolute);
     }
 
     [GeneratedRegex(@"\A(?:0|(?:[0-9]+(?:ms|s|m|h))+)\z")]

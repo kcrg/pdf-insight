@@ -71,7 +71,7 @@ public static class ApiApplication
                 client.Timeout = Timeout.InfiniteTimeSpan;
             })
             .ConfigurePrimaryHttpMessageHandler(() => OllamaTransport.CreateHandler(
-                ocrAddress?.Scheme == Uri.UriSchemeHttp && !ocrOptions.AllowPrivateHttp));
+                ocrAddress is { Scheme: "http", IsLoopback: true } && ocrOptions.AllowPrivateHttp != true));
         var aiOptions = builder.Configuration.GetSection("Ai").Get<AiOptions>() ?? new();
         var aiAddress = aiOptions.Validate();
         builder.Services.AddSingleton(aiOptions);
