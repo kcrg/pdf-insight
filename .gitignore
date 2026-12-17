@@ -10,6 +10,9 @@
 *.userosscache
 *.sln.docstates
 *.env
+.env.*
+!.env.example
+/do not commit.txt
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
@@ -311,6 +314,8 @@ FakesAssemblies/
 # Node.js Tools for Visual Studio
 .ntvs_analysis.dat
 node_modules/
+dist/
+coverage/
 
 # Visual Studio 6 build log
 *.plg
