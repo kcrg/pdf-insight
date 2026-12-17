@@ -1,0 +1,34 @@
+{
+  "document": {
+    "fileName": "umowa.pdf",
+    "pages": 3,
+    "language": "pl",
+    "type": "umowa",
+    "title": null,
+    "date": null
+  },
+  "summary": "Umowa dotyczy serwisu urządzeń. Wynagrodzenie wynosi 12 500 zł. Płatność przypada na 1 października 2026 r.",
+  "keyPoints": [
+    "Przedmiot umowy: serwis urządzeń.",
+    "Wynagrodzenie: 12 500 PLN.",
+    "Termin płatności: 1 października 2026 r."
+  ],
+  "entities": {
+    "organizations": ["Przykład sp. z o.o."],
+    "people": []
+  },
+  "amounts": [
+    {
+      "value": 12500,
+      "currency": "PLN",
+      "context": "wynagrodzenie"
+    }
+  ],
+  "dates": [
+    {
+      "date": "2026-10-01",
+      "context": "termin płatności"
+    }
+  ],
+  "keywords": ["serwis", "wynagrodzenie"]
+}

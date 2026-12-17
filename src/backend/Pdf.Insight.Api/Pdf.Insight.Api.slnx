@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Pdf.Insight.Api.csproj" />
+  <Project Path="../Pdf.Insight.Tests/Pdf.Insight.Tests.csproj" />
+</Solution>
