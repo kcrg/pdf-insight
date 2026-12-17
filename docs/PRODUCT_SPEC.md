@@ -50,9 +50,13 @@ Zakończenie typowej analizy powinno następować w mniej niż 30 sekund od rozp
 
 ### AI
 
-OpenRouter API, zgodne z OpenAI, z domyślnym adresem `https://openrouter.ai/api/v1/` i modelem `google/gemma-4-26b-a4b-it:free`. Używaj `POST /chat/completions` i trybu JSON przez `response_format: { "type": "json_object" }`. Przekazuj schemat JSON w wiadomości systemowej. Backend rygorystycznie deserializuje i waliduje odpowiedź przed przekazaniem jej klientowi. [Model Gemma 4 (free)](https://openrouter.ai/google/gemma-4-26b-a4b-it%3Afree) · [Chat Completions](https://openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request)
+OpenRouter API, zgodne z OpenAI, z domyślnym adresem `https://openrouter.ai/api/v1/` i routerem `openrouter/free`. Używaj `POST /chat/completions` i trybu JSON przez `response_format: { "type": "json_object" }`. Przekazuj schemat JSON w wiadomości systemowej. Backend rygorystycznie deserializuje i waliduje odpowiedź przed przekazaniem jej klientowi. [Darmowy router OpenRouter](https://openrouter.ai/openrouter/free) · [Chat Completions](https://openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request)
 
-Skonfiguruj adres, model, klucz i timeout wyłącznie na backendzie. Dopuszczaj modele z sufiksem `:free`, wymuszaj cenę zero dla tekstu i wywołania oraz wyłącz fallback dostawców i modeli. Licz każde wywołanie, także próbę naprawczą, w limitach 20 na minutę i 50 w ciągu 24 godzin na instancję backendu. Po osiągnięciu limitu lokalnego lub otrzymaniu HTTP 429 od OpenRouter zwracaj `rate_limit_exceeded`. [Limity OpenRouter](https://openrouter.ai/docs/api_reference/limits) · [Routing dostawców](https://openrouter.ai/docs/guides/routing/provider-selection)
+Pozostaw wybór trybu rozumowania modelowi. Parametr `max_completion_tokens` obejmuje razem tokeny rozumowania i widocznego JSON-u. Odpowiedź przerwana po wyczerpaniu budżetu podlega tej samej pojedynczej próbie naprawczej co inne niepoprawne wyniki. [Budżet tokenów rozumowania](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
+
+Skonfiguruj adres, model, klucz i timeout wyłącznie na backendzie. Dopuszczaj router `openrouter/free` i modele z sufiksem `:free`. Wymuszaj cenę zero dla tekstu i wywołania oraz wyłącz fallback dostawców i modeli. Licz każde wywołanie, także próbę naprawczą, w limitach 20 na minutę i 50 w ciągu 24 godzin na instancję backendu. Po osiągnięciu limitu aplikacji zwracaj `rate_limit_exceeded`. Odpowiedź 429 lub 529 od OpenRouter mapuj na `ai_provider_busy`. [Limity OpenRouter](https://openrouter.ai/docs/api_reference/limits) · [Routing dostawców](https://openrouter.ai/docs/guides/routing/provider-selection)
+
+Loguj status HTTP, model i identyfikator żądania OpenRouter oraz bezpieczne pola błędu dostawcy. Pomijaj treść dokumentów, sekrety i surowe komunikaty błędów dostawcy.
 
 Nie dodawaj Semantic Kernel, LangChain, frameworków agentowych, narzędzi modelu ani bazy wektorowej. Typowy dokument z warstwą tekstową wymaga jednego wywołania AI.
 
@@ -223,6 +227,7 @@ Każdy błąd zwracany przez aplikacyjne API ma odpowiedni status HTTP i następ
 | 422 | `document_too_long` | Przekroczony limit przetwarzania dokumentu. |
 | 429 | `rate_limit_exceeded` | Przekroczony limit współbieżności lub budżet AI. |
 | 502 | `ai_unavailable` | Problem z dostawcą AI. |
+| 503 | `ai_provider_busy` | Zewnętrzny limit wywołań lub przeciążenie dostawcy AI. |
 | 502 | `invalid_ai_result` | Błędna odpowiedź AI mimo próby naprawczej. |
 | 504 | `analysis_timeout` | Przekroczony czas analizy. |
 | 500 | `internal_error` | Nieobsłużony błąd aplikacji. |
@@ -291,7 +296,7 @@ Zachowaj jeden endpoint `POST /api/analyze`. OCR to niewidoczny dla frontendu et
 - Ekstrahuj wyłącznie fakty z dokumentu, bez zgadywania, rekomendacji i informacji zewnętrznych. Podsumowanie oraz opisy w języku dokumentu.
 - Użyj trybu JSON OpenRouter ze schematem w wiadomości systemowej. Ogranicz rozmiar tekstu wejściowego i liczbę tokenów odpowiedzi.
 - Zwaliduj i znormalizuj wynik oraz deterministycznie nadaj metadane odczytane na backendzie. Dla błędnej odpowiedzi wykonaj **jedną** próbę naprawczą z opisem naruszenia schematu. Po ponownym niepowodzeniu zwróć kod `invalid_ai_result`.
-- Nie ponawiaj bez ograniczeń; 429 komunikuje wyczerpanie limitu API. Wspieraj anulowanie i rozsądny timeout.
+- Wyczerpanie limitu aplikacji zwraca HTTP 429. Zewnętrzny limit lub przeciążenie zgłaszaj jako HTTP 503. Obsługuj anulowanie, timeout i jedną próbę naprawy błędnego JSON.
 - Typowy dokument analizuj w jednym wywołaniu.
 
 ### Długie dokumenty — SHOULD (wyłącznie backend)

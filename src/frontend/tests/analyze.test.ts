@@ -80,6 +80,8 @@ describe("analyzePdf", () => {
     ],
     [413, "<html>Proxy diagnostic</html>", "file_too_large"],
     [429, "", "rate_limit_exceeded"],
+    [429, '{"code":"rate_limit_exceeded"}', "rate_limit_exceeded"],
+    [503, '{"code":"ai_provider_busy"}', "ai_provider_busy"],
     [504, "<html>Upstream</html>", "analysis_timeout"],
     [502, '{"code":"unknown_code"}', "unexpected_response"],
   ])(

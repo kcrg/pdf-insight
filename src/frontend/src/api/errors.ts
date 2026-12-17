@@ -11,7 +11,8 @@ const apiErrors = {
   ocr_failed: "Text recognition could not read one or more pages.",
   document_too_long: "Choose a shorter PDF.",
   rate_limit_exceeded:
-    "The service has reached its analysis limit. Try again later.",
+    "The app has reached its analysis limit. Try again later.",
+  ai_provider_busy: "The AI provider is busy. Try again later.",
   ai_unavailable: "The analysis service is temporarily unavailable.",
   invalid_ai_result:
     "The analysis service returned an incomplete result. Try again or choose another PDF.",
@@ -35,6 +36,7 @@ const retryableErrors: ReadonlySet<AnalysisError> = new Set([
   "ocr_unavailable",
   "ocr_failed",
   "rate_limit_exceeded",
+  "ai_provider_busy",
   "ai_unavailable",
   "invalid_ai_result",
   "analysis_timeout",

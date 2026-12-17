@@ -87,7 +87,7 @@ public static class ApiApplication
                 AllowAutoRedirect = false,
                 UseCookies = false,
             })
-            .RedactLoggedHeaders(["Authorization"]);
+            .RedactLoggedHeaders(static _ => true);
         builder.Services.AddRequestTimeouts(timeouts =>
         {
             timeouts.AddPolicy(AnalyzeEndpoint.Policy, new RequestTimeoutPolicy

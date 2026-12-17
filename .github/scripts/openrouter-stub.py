@@ -49,6 +49,7 @@ class AnalysisStub(BaseHTTPRequestHandler):
         text = request["messages"][1]["content"].replace("\r\n", "\n")
         if (
             self.path != "/api/v1/chat/completions"
+            or request["model"] != "openrouter/free"
             or request["response_format"]["type"] != "json_object"
             or text not in (ordered_text, mixed_text)
         ):

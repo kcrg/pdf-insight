@@ -8,7 +8,8 @@ internal sealed class OpenRouterException(OpenRouterFailure failure) : Exception
 internal enum OpenRouterFailure
 {
     DocumentTooLong,
-    RateLimitExceeded,
+    ApplicationRateLimitExceeded,
+    ProviderBusy,
     Timeout,
     Unavailable,
     InvalidResult,

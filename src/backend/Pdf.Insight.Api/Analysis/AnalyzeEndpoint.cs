@@ -126,8 +126,10 @@ internal static class AnalyzeEndpoint
             {
                 OpenRouterFailure.DocumentTooLong =>
                     ApiErrorResponse.Create("document_too_long", StatusCodes.Status422UnprocessableEntity),
-                OpenRouterFailure.RateLimitExceeded =>
+                OpenRouterFailure.ApplicationRateLimitExceeded =>
                     ApiErrorResponse.Create("rate_limit_exceeded", StatusCodes.Status429TooManyRequests),
+                OpenRouterFailure.ProviderBusy =>
+                    ApiErrorResponse.Create("ai_provider_busy", StatusCodes.Status503ServiceUnavailable),
                 OpenRouterFailure.Timeout =>
                     ApiErrorResponse.Create("analysis_timeout", StatusCodes.Status504GatewayTimeout),
                 OpenRouterFailure.Unavailable =>

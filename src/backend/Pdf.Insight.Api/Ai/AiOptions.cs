@@ -2,9 +2,11 @@ namespace Pdf.Insight.Api.Ai;
 
 internal sealed class AiOptions
 {
+    private const string FreeRouterModel = "openrouter/free";
+
     public string BaseUrl { get; set; } = "https://openrouter.ai/api/v1/";
 
-    public string Model { get; set; } = "google/gemma-4-26b-a4b-it:free";
+    public string Model { get; set; } = FreeRouterModel;
 
     public string ApiKey { get; set; } = "";
 
@@ -14,7 +16,7 @@ internal sealed class AiOptions
 
     public int MaxChunks { get; set; } = 4;
 
-    public int MaxCompletionTokens { get; set; } = 4_096;
+    public int MaxCompletionTokens { get; set; } = 8_192;
 
     public Uri Validate()
     {
@@ -25,11 +27,12 @@ internal sealed class AiOptions
             throw new InvalidOperationException("Ai:BaseUrl must be an HTTPS API base URL or a loopback HTTP URL.");
         }
 
-        if (!Model.EndsWith(":free", StringComparison.Ordinal) || !Model.Contains('/') ||
-            Model.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('/' or '-' or '_' or '.' or ':')) ||
-            Model.AsSpan().Count(':') != 1)
+        if (Model != FreeRouterModel &&
+            (string.IsNullOrEmpty(Model) || !Model.EndsWith(":free", StringComparison.Ordinal) || !Model.Contains('/') ||
+             Model.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('/' or '-' or '_' or '.' or ':')) ||
+             Model.AsSpan().Count(':') != 1))
         {
-            throw new InvalidOperationException("Ai:Model must identify a free OpenRouter model with the :free suffix.");
+            throw new InvalidOperationException("Ai:Model must be openrouter/free or an OpenRouter model with the :free suffix.");
         }
 
         if (string.IsNullOrWhiteSpace(ApiKey) || ApiKey.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)))

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Pdf.Insight.Api.Contracts;
 
@@ -8,9 +9,7 @@ internal sealed record OpenRouterRequest(
     IReadOnlyList<OpenRouterMessage> Messages,
     [property: JsonPropertyName("response_format")] OpenRouterResponseFormat ResponseFormat,
     [property: JsonPropertyName("max_completion_tokens")] int MaxCompletionTokens,
-    OpenRouterProvider Provider,
-    OpenRouterReasoning Reasoning,
-    bool Stream = false);
+    OpenRouterProvider Provider);
 
 internal sealed record OpenRouterMessage(string Role, string Content);
 
@@ -23,13 +22,14 @@ internal sealed record OpenRouterProvider(
 
 internal sealed record OpenRouterMaxPrice(decimal Prompt = 0, decimal Completion = 0, decimal Request = 0);
 
-internal sealed record OpenRouterReasoning(bool Enabled = false);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
+internal sealed record OpenRouterCompletion(
+    OpenRouterChoice?[]? Choices = null,
+    OpenRouterError? Error = null,
+    JsonElement Id = default);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
-internal sealed record OpenRouterCompletion(OpenRouterChoice?[]? Choices = null, OpenRouterError? Error = null);
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
-internal sealed record OpenRouterError(int? Code = null);
+internal sealed record OpenRouterError(int? Code = null, JsonElement Metadata = default);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
 internal sealed record OpenRouterChoice(

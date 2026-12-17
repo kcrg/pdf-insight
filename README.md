@@ -38,7 +38,7 @@ Prześlij PDF jako jedyną część `file` w żądaniu `multipart/form-data`. W 
 curl -F "file=@src/backend/Pdf.Insight.Tests/Fixtures/ordered-text.pdf" http://localhost:5080/api/analyze
 ```
 
-HTTP 200 zwraca [zwalidowane dane analizy](docs/examples/analysis-response.json) z `Cache-Control: no-store`. Backend wysyła do OpenRouter tekst z granicami stron i instrukcję ze schematem JSON. Używa trybu `json_object` z darmową Gemmą. Przy niezgodności wyniku ze schematem podejmuje jedną próbę naprawczą. [Model Gemma 4 (free)](https://openrouter.ai/google/gemma-4-26b-a4b-it%3Afree)
+HTTP 200 zwraca zwalidowane dane analizy z `Cache-Control: no-store`. Backend wysyła do OpenRouter tekst z granicami stron i instrukcję ze schematem JSON w trybie `json_object`. Domyślny router `openrouter/free` wybiera spośród darmowych modeli. Przy niezgodności wyniku ze schematem backend podejmuje jedną próbę naprawczą. [Przykład odpowiedzi](docs/examples/analysis-response.json) · [Darmowy router OpenRouter](https://openrouter.ai/openrouter/free)
 
 Błędy zawierają wyłącznie pole `code`, np. `{"code":"pdf_password_required"}`. Plik może mieć maks. 10 000 000 bajtów. Limit całego żądania wynosi 10 065 536 bajtów.
 
@@ -46,11 +46,11 @@ Błędy zawierają wyłącznie pole `code`, np. `{"code":"pdf_password_required"
 | --- | ---: | --- |
 | `Ai__ApiKey` | wymagany | Klucz OpenRouter wyłącznie w konfiguracji backendu |
 | `Ai__BaseUrl` | `https://openrouter.ai/api/v1/` | Adres OpenRouter Chat Completions, z HTTPS poza lokalnym zastępnikiem |
-| `Ai__Model` | `google/gemma-4-26b-a4b-it:free` | Model OpenRouter z końcówką `:free` |
+| `Ai__Model` | `openrouter/free` | Oficjalny darmowy router albo konkretny model z końcówką `:free` |
 | `Ai__TimeoutSeconds` | 25 | Limit czasu pojedynczego wywołania OpenRouter |
 | `Ai__MaxInputCharacters` | 60 000 | Budżet wejścia pojedynczego wywołania w jednostkach UTF-16, także dla fragmentu lub syntezy |
 | `Ai__MaxChunks` | 4 | Maksymalna liczba fragmentów na dokument, w zakresie 1–9 |
-| `Ai__MaxCompletionTokens` | 4096 | Limit tokenów odpowiedzi modelu |
+| `Ai__MaxCompletionTokens` | 8192 | Wspólny limit tokenów rozumowania i odpowiedzi JSON |
 | `Extraction__MaxPages` | 100 | Limit stron PDF |
 | `Extraction__MaxTextCharacters` | 1 000 000 | Łączny limit jednostek UTF-16 w tekście |
 | `Extraction__MaxConcurrentRequests` | 2 | Limit trwających żądań analizy na instancję, z HTTP 429 po jego zajęciu |
@@ -60,6 +60,12 @@ Błędy zawierają wyłącznie pole `code`, np. `{"code":"pdf_password_required"
 | `Cors__AllowedOrigin` | brak | Dokładny origin frontendu dla wywołań cross-origin |
 
 Limit aplikacji to 20 wywołań OpenRouter w przesuwnej minucie i 50 w przesuwnych 24 godzinach na instancję. Jeden adres IP może wykorzystać do 15 wywołań na minutę i 35 na 24 godziny. Fragmenty dokumentu, synteza i próby naprawcze zużywają oba budżety. Domyślnie backend używa adresu połączenia. Za reverse proxy skonfiguruj jego dokładny adres w `Extraction__TrustedProxy` i przekazuj adres klienta w `X-Forwarded-For`. Klienci współdzielący adres IP korzystają ze wspólnego limitu. OpenRouter egzekwuje limity konta poza procesem aplikacji. Backend wymusza cenę zero za tekst i wywołanie oraz wyłącza fallback. [Limity OpenRouter](https://openrouter.ai/docs/api_reference/limits) · [Konfiguracja reverse proxy](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-11.0)
+
+Własne limity aplikacji zwracają HTTP 429 i kod `rate_limit_exceeded`. Gdy OpenRouter zwróci 429 lub 529, API zwraca HTTP 503 z kodem `ai_provider_busy`. Frontend pokazuje osobny komunikat o zajętości dostawcy. [Błędy OpenRouter](https://learn.openrouter.ai/courses/first-request/when-a-request-fails)
+
+Model określa tryb rozumowania. W `z-ai/glm-5.3:free` rozumowanie jest zawsze aktywne i zużywa część budżetu `Ai__MaxCompletionTokens`. Dla dłuższych analiz modelami rozumującymi uwzględnij też `Ai__TimeoutSeconds` na pojedyncze wywołanie oraz `Extraction__RequestTimeoutSeconds` na całe żądanie. [GLM 5.3 w OpenRouter](https://openrouter.ai/z-ai/glm-5.3%3Afree) · [Budżet tokenów rozumowania](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
+
+Ostrzeżenia klienta OpenRouter obejmują status HTTP, model, identyfikator generacji lub śladu oraz wybrane metadane dostawcy (`provider_name`, `error_type`, `limit_source`, liczbowy kod błędu). Treść dokumentu, klucz API i surowy komunikat dostawcy są pomijane.
 
 Anulowanie działa podczas uploadu, ekstrakcji, rasteryzacji, żądania OCR i wywołania OpenRouter. PdfPig działa w procesie potomnym uruchamianym z tego samego pliku programu. Backend zatrzymuje proces przy anulowaniu lub przekroczeniu budżetu żądania. PDF i odczytany tekst przechodzą przez potoki.
 

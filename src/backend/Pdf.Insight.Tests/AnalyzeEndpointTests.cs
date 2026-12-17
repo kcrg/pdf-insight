@@ -96,8 +96,11 @@ public sealed class AnalyzeEndpointTests
             Assert.That(result.Document.Pages, Is.EqualTo(3));
             Assert.That(result.Document.Type, Is.EqualTo(AnalysisDocumentType.Agreement));
             Assert.That(result.KeyPoints.Count, Is.EqualTo(3));
-            Assert.That(providerRequest["model"]!.GetValue<string>(), Is.EqualTo("google/gemma-4-26b-a4b-it:free"));
+            Assert.That(providerRequest["model"]!.GetValue<string>(), Is.EqualTo("openrouter/free"));
             Assert.That(providerRequest["response_format"]!["type"]!.GetValue<string>(), Is.EqualTo("json_object"));
+            Assert.That(providerRequest["max_completion_tokens"]!.GetValue<int>(), Is.EqualTo(8192));
+            Assert.That(providerRequest.ContainsKey("reasoning"), Is.False);
+            Assert.That(providerRequest.ContainsKey("stream"), Is.False);
             Assert.That(providerRequest["provider"]!["allow_fallbacks"]!.GetValue<bool>(), Is.False);
             Assert.That(providerRequest["provider"]!["require_parameters"]!.GetValue<bool>(), Is.True);
             Assert.That(providerRequest["provider"]!["max_price"]!["prompt"]!.GetValue<int>(), Is.Zero);
@@ -111,6 +114,23 @@ public sealed class AnalyzeEndpointTests
                 "[Page 1]\nPierwsza strona: Zażółć gęślą jaźń.\nKwota 125,50 zł.\n\n[Page 2]\n\n\n[Page 3]\nTrzecia strona: Łódź i źródło.\n\n"));
             Assert.That(text, Does.Not.Contain("Łódź.bin"));
         });
+    }
+
+    [Test]
+    public async Task TokenBudgetExhausted_IgnoresPartialResultAndAttemptsRepairOnce()
+    {
+        var exhausted = JsonNode.Parse(OpenRouterStub.Completion(OpenRouterStub.ValidModelOutput().ToJsonString()))!;
+        var choice = exhausted["choices"]![0]!;
+        choice["finish_reason"] = "length";
+        choice["message"]!["reasoning"] = "Synthetic reasoning text.";
+        stub.Responses.Enqueue((200, exhausted.ToJsonString()));
+        stub.Responses.Enqueue((200, exhausted.ToJsonString()));
+
+        using var form = CreateUpload(ReadFixture(OrderedPdf));
+        using var response = await client.PostAsync(AnalyzePath, form);
+
+        await AssertErrorAsync(response, HttpStatusCode.BadGateway, "invalid_ai_result");
+        Assert.That(stub.Requests.Count, Is.EqualTo(2));
     }
 
     [Test]
@@ -191,7 +211,8 @@ public sealed class AnalyzeEndpointTests
         Assert.That(stub.Requests, Has.Count.EqualTo(1));
     }
 
-    [TestCase(429, HttpStatusCode.TooManyRequests, "rate_limit_exceeded")]
+    [TestCase(429, HttpStatusCode.ServiceUnavailable, "ai_provider_busy")]
+    [TestCase(529, HttpStatusCode.ServiceUnavailable, "ai_provider_busy")]
     [TestCase(503, HttpStatusCode.BadGateway, "ai_unavailable")]
     [TestCase(504, HttpStatusCode.GatewayTimeout, "analysis_timeout")]
     public async Task ProviderErrors_AreMappedWithoutRetryOrDetails(int upstream, HttpStatusCode status, string code)
@@ -202,6 +223,18 @@ public sealed class AnalyzeEndpointTests
 
         await AssertErrorAsync(response, status, code);
         Assert.That(stub.Requests.Count, Is.EqualTo(1));
+    }
+
+    [TestCase("""{"error":{"code":429,"message":"Private provider detail"}}""")]
+    [TestCase("""{"choices":[{"finish_reason":"error","error":{"code":529,"message":"Private provider detail"}}]}""")]
+    public async Task ProviderCapacityErrorInSuccessfulHttpResponse_IsNotRetried(string body)
+    {
+        stub.Responses.Enqueue((200, body));
+        using var form = CreateUpload(ReadFixture(OrderedPdf));
+        using var response = await client.PostAsync(AnalyzePath, form);
+
+        await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "ai_provider_busy");
+        Assert.That(stub.Requests, Has.Count.EqualTo(1));
     }
 
     [TestCase("blank.pdf", HttpStatusCode.UnprocessableEntity, "pdf_no_text")]

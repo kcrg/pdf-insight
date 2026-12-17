@@ -33,12 +33,22 @@ public sealed class OpenRouterBudgetTests
 
     [TestCase("google/gemma-4-26b-a4b-it")]
     [TestCase("openrouter/auto")]
+    [TestCase("openrouter/free:paid")]
     [TestCase("google/gemma-4-26b-a4b-it:paid:free")]
-    public void Options_RejectModelsOutsideTheFreeVariant(string model)
+    public void Options_RejectModelsOutsideTheFreeAllowlist(string model)
     {
         var options = new AiOptions { ApiKey = "test-token", Model = model };
 
         Assert.That(() => options.Validate(), Throws.InvalidOperationException);
+    }
+
+    [TestCase("openrouter/free")]
+    [TestCase("google/gemma-4-26b-a4b-it:free")]
+    public void Options_AcceptTheFreeRouterAndFreeVariants(string model)
+    {
+        var options = new AiOptions { ApiKey = "test-token", Model = model };
+
+        Assert.That(options.Validate(), Is.EqualTo(new Uri("https://openrouter.ai/api/v1/")));
     }
 
     [Test]
