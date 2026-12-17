@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install Poppler
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Run NUnit tests and collect coverage
+        run: >
+          dotnet test src/backend/Pdf.Insight.Api/Pdf.Insight.Api.slnx
+          -c Release --collect "XPlat Code Coverage"
+          --results-directory artifacts/test-results
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: artifacts/test-results/**/coverage.cobertura.xml
+          if-no-files-found: error
+      - name: Publish Linux NativeAOT
+        run: >
+          dotnet publish src/backend/Pdf.Insight.Api/Pdf.Insight.Api.csproj
+          -c Release -r linux-x64 -o artifacts/api
+      - name: Check text and scanned PDFs with local provider stubs
+        run: |
+          python3 .github/scripts/openrouter-stub.py &
+          stub_pid=$!
+          export Ai__ApiKey=ci-test-key
+          export Ai__BaseUrl=http://127.0.0.1:5081/api/v1/
+          export Ocr__Enabled=true
+          export Ocr__BaseUrl=http://127.0.0.1:5081/
+          ./artifacts/api/Pdf.Insight.Api --urls http://127.0.0.1:5080 &
+          api_pid=$!
+          trap 'kill "$api_pid" "$stub_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
+            --max-time 2 --output /dev/null http://127.0.0.1:5081/health
+          status=$(curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
+            --max-time 2 --output /dev/null --write-out '%{http_code}' http://127.0.0.1:5080/health)
+          test "$status" = 204
+          curl --fail --silent --show-error --max-time 15 \
+            --form 'file=@src/backend/Pdf.Insight.Tests/Fixtures/ordered-text.pdf' \
+            http://127.0.0.1:5080/api/analyze |
+            jq --exit-status --slurpfile example docs/examples/analysis-response.json \
+              '. == ($example[0] | .document.fileName = "ordered-text.pdf")'
+          curl --fail --silent --show-error --max-time 25 \
+            --form 'file=@src/backend/Pdf.Insight.Tests/Fixtures/ocr-mixed.pdf' \
+            http://127.0.0.1:5080/api/analyze |
+            jq --exit-status --slurpfile example docs/examples/analysis-response.json \
+              '. == ($example[0] | .document.fileName = "ocr-mixed.pdf" | .document.pages = 4)'
