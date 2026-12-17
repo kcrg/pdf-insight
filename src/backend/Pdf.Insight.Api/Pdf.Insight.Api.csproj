@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PublishAot>true</PublishAot>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pdf.Insight.Tests" />
+    <PackageReference Include="OllamaSharp" Version="5.5.3" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="StbImageNext" Version="1.2.2" />
+  </ItemGroup>
+
+</Project>
